@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gempa Terkini</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+    <style>
+        body { margin: 0; font-family: system-ui, sans-serif; }
+        header { display: flex; align-items: center; justify-content: space-between;
+                 padding: 10px 16px; background: #1f4e79; color: #fff; height: 52px; box-sizing: border-box; }
+        header h1 { margin: 0; font-size: 18px; }
+        header small { opacity: .85; }
+        header a { background: #fff; color: #1f4e79; padding: 6px 12px; border-radius: 4px;
+                   text-decoration: none; font-weight: 600; }
+        main { display: flex; height: calc(100vh - 52px); }
+        #daftar { width: 300px; overflow-y: auto; margin: 0; padding: 0; list-style: none;
+                  border-right: 1px solid #ddd; }
+        #daftar li { padding: 8px 10px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 13px; }
+        #daftar li:hover, #daftar li:focus-visible { background: #eef4fa; }
+        #daftar .mag { display: inline-block; min-width: 30px; text-align: center; color: #fff;
+                       font-weight: 700; border-radius: 3px; margin-right: 6px; }
+        #daftar .ket { color: #555; }
+        #map { flex: 1; }
+        .error { padding: 12px; color: #b00020; }
+        .legenda { background: #fff; padding: 8px 10px; border-radius: 6px; line-height: 1.6;
+                   box-shadow: 0 1px 5px rgba(0,0,0,.4); font-size: 12px; }
+        .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+                     margin-right: 6px; vertical-align: middle; }
+        @media (max-width: 700px) {
+            main { flex-direction: column-reverse; }
+            #daftar { width: auto; height: 35vh; border-right: 0; }
+        }
+    </style>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+</head>
+<body>
+    <header>
+        <div>
+            <h1>{{ gempa|length }} Gempa Terkini (M 5.0+)</h1>
+            <small>Sumber: BMKG &middot; diperbarui {% now "H.i.s" %}</small>
+        </div>
+        <a href="">Muat ulang</a>
+    </header>
+    <main>
+        <ul id="daftar">
+            {% if error %}<li class="error">{{ error }}</li>{% endif %}
+        </ul>
+        <div id="map"></div>
+    </main>
+
+    {{ gempa|json_script:"data-gempa" }}
+    <script>
+        const gempa = JSON.parse(document.getElementById("data-gempa").textContent);
+
+        // Warna berdasarkan kedalaman
+        const warna = d => d < 70 ? "#e53935" : d <= 300 ? "#fb8c00" : "#43a047";
+
+        const map = L.map("map").fitBounds([[-11.5, 94.5], [6.5, 141.5]]);
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | Data gempa: <a href="https://data.bmkg.go.id/gempabumi/">BMKG</a>'
+        }).addTo(map);
+        L.control.scale({ imperial: false }).addTo(map);
+
+        const daftar = document.getElementById("daftar");
+        gempa.forEach((g, i) => {
+            const popup = `<b>M ${g.magnitudo}</b> &middot; ${g.wilayah}<br>
+                ${g.tanggal} ${g.jam}<br>Kedalaman: ${g.kedalaman} km<br>
+                Koordinat: ${g.lat}, ${g.lon}<br><i>${g.potensi}</i>`;
+
+            // Ukuran lingkaran = magnitudo
+            const marker = L.circleMarker([g.lat, g.lon], {
+                radius: g.magnitudo * 2.5,
+                color: "#333", weight: 1,
+                fillColor: warna(g.kedalaman), fillOpacity: 0.8
+            }).bindPopup(popup).addTo(map);
+
+            const li = document.createElement("li");
+            li.tabIndex = 0;
+            li.innerHTML = `<span class="mag" style="background:${warna(g.kedalaman)}">${g.magnitudo}</span>
+                <b>${g.wilayah}</b><br>
+                <span class="ket">${i + 1}. ${g.tanggal} ${g.jam} &middot; ${g.kedalaman} km</span>`;
+            const buka = () => { map.flyTo([g.lat, g.lon], 7); marker.openPopup(); };
+            li.onclick = buka;
+            li.onkeydown = e => { if (e.key === "Enter") buka(); };
+            daftar.appendChild(li);
+        });
+
+        const legenda = L.control({ position: "bottomright" });
+        legenda.onAdd = () => {
+            const div = L.DomUtil.create("div", "legenda");
+            div.innerHTML = `<b>Kedalaman</b><br>
+                <i style="background:#e53935"></i>Dangkal (&lt; 70 km)<br>
+                <i style="background:#fb8c00"></i>Menengah (70&ndash;300 km)<br>
+                <i style="background:#43a047"></i>Dalam (&gt; 300 km)<br>
+                <small>Ukuran lingkaran = magnitudo</small>`;
+            return div;
+        };
+        legenda.addTo(map);
+    </script>
+</body>
+</html>

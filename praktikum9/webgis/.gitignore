@@ -1,0 +1,11 @@
+# Python virtual environment (created by venv)
+Include/
+Lib/
+Scripts/
+pyvenv.cfg
+
+# Python & Django local files
+__pycache__/
+*.py[cod]
+*.sqlite3
+.env

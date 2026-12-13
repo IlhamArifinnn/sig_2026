@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peta Jabodetabek</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+    <style>
+        body { margin: 0; font-family: system-ui, sans-serif; }
+        header { padding: 10px 16px; background: #1f4e79; color: #fff; }
+        header h1 { margin: 0; font-size: 20px; }
+        #map { height: calc(100vh - 44px); width: 100%; }
+        .pilih-kota { background: #fff; padding: 8px 10px; border-radius: 6px;
+                      box-shadow: 0 1px 5px rgba(0,0,0,.4); }
+        .pilih-kota b { display: block; margin-bottom: 6px; }
+        .pilih-kota button { display: block; width: 100%; margin: 3px 0; padding: 5px 10px;
+                             text-align: left; background: #f4f4f4; border: 1px solid #ccc;
+                             border-radius: 4px; cursor: pointer; font: inherit; }
+        .pilih-kota button:hover, .pilih-kota button:focus-visible { background: #dde9f5; }
+    </style>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+</head>
+<body>
+    <header><h1>Peta Jabodetabek: Jakarta, Bogor, Depok, Tangerang, Bekasi</h1></header>
+    <div id="map"></div>
+
+    <script>
+        const kota = [
+            { nama: "Jakarta",   lat: -6.2088, lon: 106.8456, ket: "Ibu kota negara" },
+            { nama: "Bogor",     lat: -6.5971, lon: 106.8060, ket: "Kota Hujan" },
+            { nama: "Depok",     lat: -6.4025, lon: 106.7942, ket: "Kota Belimbing" },
+            { nama: "Tangerang", lat: -6.1783, lon: 106.6319, ket: "Kota Seribu Industri" },
+            { nama: "Bekasi",    lat: -6.2383, lon: 106.9756, ket: "Kota Patriot" },
+        ];
+
+        const map = L.map("map");
+
+        const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+        const satelit = L.tileLayer(
+            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+            { maxZoom: 19, attribution: "Tiles &copy; Esri" }
+        );
+
+        // Marker tiap kota dengan label nama yang selalu tampil
+        const markers = {};
+        const grupKota = L.featureGroup().addTo(map);
+        kota.forEach(k => {
+            markers[k.nama] = L.marker([k.lat, k.lon])
+                .bindTooltip(k.nama, { permanent: true, direction: "right", offset: [10, -20] })
+                .bindPopup(`<b>${k.nama}</b><br>${k.ket}<br>${k.lat}, ${k.lon}`)
+                .addTo(grupKota);
+        });
+
+        const tampilkanSemua = () => map.fitBounds(grupKota.getBounds(), { padding: [50, 50] });
+        tampilkanSemua();
+
+        L.control.layers(
+            { "OpenStreetMap": osm, "Citra Satelit": satelit },
+            { "Kota Jabodetabek": grupKota }
+        ).addTo(map);
+        L.control.scale({ imperial: false }).addTo(map);
+
+        // Panel "Pilih kota"
+        const panel = L.control({ position: "topright" });
+        panel.onAdd = () => {
+            const div = L.DomUtil.create("div", "pilih-kota");
+            div.innerHTML = "<b>Pilih kota</b>";
+            kota.forEach(k => {
+                const btn = L.DomUtil.create("button", "", div);
+                btn.textContent = k.nama;
+                btn.onclick = () => {
+                    map.flyTo([k.lat, k.lon], 13);
+                    markers[k.nama].openPopup();
+                };
+            });
+            const semua = L.DomUtil.create("button", "", div);
+            semua.textContent = "Tampilkan semua";
+            semua.onclick = () => { map.closePopup(); tampilkanSemua(); };
+            L.DomEvent.disableClickPropagation(div);
+            return div;
+        };
+        panel.addTo(map);
+    </script>
+</body>
+</html>
